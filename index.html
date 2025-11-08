@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎰 模擬轉盤遊戲（教學用）</title>
+  <style>
+    body {
+      font-family: "Microsoft JhengHei", sans-serif;
+      background: radial-gradient(circle, #222 40%, #000);
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+    }
+
+    h1 {
+      color: gold;
+      font-size: 2em;
+    }
+
+    #wheel-container {
+      position: relative;
+      margin: 40px auto;
+      width: 300px;
+      height: 300px;
+    }
+
+    #wheel {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 8px solid #fff;
+      transform: rotate(0deg);
+      transition: transform 4s cubic-bezier(0.17, 0.67, 0.83, 0.67);
+    }
+
+    #pointer {
+      width: 0;
+      height: 0;
+      border-left: 15px solid transparent;
+      border-right: 15px solid transparent;
+      border-bottom: 30px solid gold;
+      margin: auto;
+      position: absolute;
+      top: -25px;
+      left: 0;
+      right: 0;
+    }
+
+    .controls {
+      margin-top: 20px;
+    }
+
+    input, button {
+      font-size: 1rem;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      margin: 5px;
+    }
+
+    button {
+      background-color: gold;
+      color: #000;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background-color: orange;
+    }
+
+    #result {
+      font-size: 1.2em;
+      margin-top: 20px;
+      min-height: 24px;
+    }
+
+    #balance {
+      font-weight: bold;
+      color: lightgreen;
+    }
+
+    footer {
+      margin-top: 40px;
+      font-size: 0.9em;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>🎰 模擬轉盤賭博遊戲（教學用途）</h1>
+  <p>僅供前端開發與隨機機率學習，不含任何真實賭博成分。</p>
+
+  <div id="wheel-container">
+    <div id="pointer"></div>
+    <canvas id="wheel"></canvas>
+  </div>
+
+  <div class="controls">
+    <label for="bet">下注金額：</label>
+    <input type="number" id="bet" min="1" value="100">
+    <button id="spin">旋轉！</button>
+  </div>
+
+  <p>💰 目前餘額：<span id="balance">1000</span> 枚</p>
+  <p id="result"></p>
+
+  <footer>© 2025 教學專案 | 不涉及真實貨幣</footer>
+
+  <script>
+    const canvas = document.getElementById("wheel");
+    const ctx = canvas.getContext("2d");
+    const size = canvas.width = canvas.height = 300;
+    const segments = [
+      { color: "#e74c3c", label: "紅色", multiplier: 1.5 },
+      { color: "#27ae60", label: "綠色", multiplier: 2 },
+      { color: "#3498db", label: "藍色", multiplier: 3 },
+    ];
+    const segmentCount = segments.length;
+    const segmentAngle = 360 / segmentCount;
+
+    // 繪製轉盤
+    function drawWheel(angleOffset = 0) {
+      for (let i = 0; i < segmentCount; i++) {
+        const start = (segmentAngle * i + angleOffset) * Math.PI / 180;
+        const end = (segmentAngle * (i + 1) + angleOffset) * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(size / 2, size / 2);
+        ctx.arc(size / 2, size / 2, size / 2 - 5, start, end);
+        ctx.closePath();
+        ctx.fillStyle = segments[i].color;
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(size / 2, size / 2);
+        ctx.rotate((start + end) / 2);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#fff";
+        ctx.font = "16px Arial";
+        ctx.fillText(segments[i].label, size / 2 - 20, 5);
+        ctx.restore();
+      }
+    }
+
+    drawWheel();
+
+    let balance = 1000;
+    let currentRotation = 0;
+
+    const spinBtn = document.getElementById("spin");
+    const resultText = document.getElementById("result");
+    const balanceText = document.getElementById("balance");
+
+    spinBtn.addEventListener("click", () => {
+      const bet = parseInt(document.getElementById("bet").value);
+      if (isNaN(bet) || bet <= 0) {
+        resultText.textContent = "❌ 請輸入有效的下注金額！";
+        return;
+      }
+      if (bet > balance) {
+        resultText.textContent = "❌ 餘額不足！";
+        return;
+      }
+
+      balance -= bet;
+      balanceText.textContent = balance;
+
+      const spinAngle = 360 * 5 + Math.floor(Math.random() * 360);
+      currentRotation += spinAngle;
+
+      canvas.style.transition = "transform 4s cubic-bezier(0.17, 0.67, 0.83, 0.67)";
+      canvas.style.transform = `rotate(${currentRotation}deg)`;
+
+      spinBtn.disabled = true;
+      resultText.textContent = "🎡 轉動中...";
+
+      setTimeout(() => {
+        const finalAngle = (currentRotation % 360 + 360) % 360;
+        const index = Math.floor((segmentCount - (finalAngle / segmentAngle)) % segmentCount);
+        const landed = segments[index];
+        const winnings = Math.floor(bet * landed.multiplier);
+
+        balance += winnings;
+        balanceText.textContent = balance;
+
+        resultText.textContent = `🎯 停在「${landed.label}」！你贏得 ${winnings} 枚假幣！`;
+
+        spinBtn.disabled = false;
+
+        if (balance <= 0) {
+          resultText.textContent = "💀 你輸光了！重新開始吧～";
+          balance = 1000;
+          balanceText.textContent = balance;
+        }
+      }, 4200);
+    });
+  </script>
+</body>
+</html>
